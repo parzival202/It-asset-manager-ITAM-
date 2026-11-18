@@ -16,7 +16,7 @@ export default async function handler(req, res) {
   const db = getDb();
 
   if (req.method === "GET") {
-    const { search, type, status, site_id } = req.query;
+    const { search, type, status, site_id, department_id } = req.query;
     let sql = `SELECT a.*, s.name as site_name, d.name as department_name
                FROM assets a
                LEFT JOIN sites s ON a.site_id = s.id
@@ -31,6 +31,7 @@ export default async function handler(req, res) {
     if (type)    { sql += ` AND a.type = ?`;    args.push(type); }
     if (status)  { sql += ` AND a.status = ?`;  args.push(status); }
     if (site_id) { sql += ` AND a.site_id = ?`; args.push(site_id); }
+    if (department_id) { sql += ` AND a.department_id = ?`; args.push(department_id); }
     sql += ` ORDER BY a.created_at DESC`;
     const result = await db.execute({ sql, args });
     return res.json(result.rows);

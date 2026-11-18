@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 
 export default function DataTable({
   columns,
@@ -10,6 +10,7 @@ export default function DataTable({
   searchable = false,
   searchPlaceholder = "Rechercher...",
   searchAccessors = [],
+  autoFocusSearch = false,
   actions,
   filters,
 }) {
@@ -17,8 +18,17 @@ export default function DataTable({
   const [sortDir, setSortDir]       = useState("asc");
   const [page, setPage]             = useState(1);
   const [internalSearch, setSearch] = useState("");
+  const searchInputRef = useRef(null);
+  const hasAutoFocused = useRef(false);
 
   const search = searchable ? internalSearch : null;
+
+  useEffect(() => {
+    if (autoFocusSearch && searchable && !loading && !hasAutoFocused.current && searchInputRef.current) {
+      searchInputRef.current.focus();
+      hasAutoFocused.current = true;
+    }
+  }, [autoFocusSearch, loading, searchable]);
 
   const sorted = useMemo(() => {
     let rows = [...data];
@@ -80,6 +90,7 @@ export default function DataTable({
                 <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
               </svg>
               <input
+                ref={searchInputRef}
                 className="form-input"
                 placeholder={searchPlaceholder}
                 value={internalSearch}

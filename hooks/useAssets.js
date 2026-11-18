@@ -18,10 +18,11 @@ export function useAssets(filters = {}) {
       if (filters.type)    q.set("type",     filters.type);
       if (filters.status)  q.set("status",   filters.status);
       if (filters.site_id) q.set("site_id",  filters.site_id);
+      if (filters.department_id) q.set("department_id", filters.department_id);
       setAssets(await api.assets.list(q.toString() ? `?${q}` : ""));
     } catch (err) { setError(err.message); }
     finally { setLoading(false); }
-  }, [mounted, filters.search, filters.type, filters.status, filters.site_id]);
+  }, [mounted, filters.search, filters.type, filters.status, filters.site_id, filters.department_id]);
 
   useEffect(() => { load(); }, [load]);
 

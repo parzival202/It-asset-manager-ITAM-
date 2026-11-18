@@ -340,8 +340,9 @@ export default function Assets() {
         emptyMessage="Aucun équipement trouvé"
         onRowClick={row => router.push(`/assets/${row.id}`)}
         searchable
+        autoFocusSearch
         searchPlaceholder="Nom, tag, série, utilisateur..."
-        searchAccessors={["serial_number"]}
+        searchAccessors={["serial_number", "assigned_user_name"]}
         pageSize={25}
         filters={
           <>
