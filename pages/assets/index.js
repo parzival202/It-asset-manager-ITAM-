@@ -281,6 +281,23 @@ function GuestAssets() {
       .finally(() => setLoading(false));
   }, []);
 
+  async function exportGuestReport(format) {
+    try {
+      const reportAssets = await api.assets.guestReport();
+      const headers = ["Nom de l'utilisateur", "Département", "Service", "Équipement"];
+      const rows = reportAssets.map(asset => [
+        asset.user_name || "—",
+        asset.department_name || "—",
+        asset.service_name || "—",
+        asset.asset_name || "—",
+      ]);
+      if (format === "excel") downloadExcel("rapport-equipements-invite", headers, rows);
+      else printReport("Rapport des équipements", headers, rows);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
   const columns = [
     { label:"Tag", accessor:"asset_tag", sortable:true, render: row => <span className="mono">{row.asset_tag}</span> },
     { label:"Equipement", accessor:"name", sortable:true, render: row => <div><span style={{fontWeight:500}}>{row.name}</span>{row.brand && <div style={{fontSize:11,color:"var(--text3)"}}>{row.brand}{row.model ? ` · ${row.model}` : ""}</div>}</div> },
@@ -290,7 +307,10 @@ function GuestAssets() {
   ];
 
   return (
-    <Layout title="Equipements">
+    <Layout title="Equipements" actions={<div style={{display:"flex",gap:8}}>
+      <button className="btn btn-ghost" onClick={() => exportGuestReport("excel")}>Rapport Excel</button>
+      <button className="btn btn-primary" onClick={() => exportGuestReport("pdf")}>Rapport PDF</button>
+    </div>}>
       {error && <div className="error-msg">{error}</div>}
       <DataTable
         columns={columns}

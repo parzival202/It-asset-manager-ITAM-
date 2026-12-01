@@ -6,7 +6,7 @@ Les comptes sont créés et modifiés par un administrateur depuis la page Utili
 - **Technicien** : accès aux fonctionnalités opérationnelles selon les permissions des API.
 - **Invité** : consultation du tableau de bord agrégé et des équipements uniquement.
 
-Le compte invité est en lecture seule. Il ne voit ni les informations d'affectation nominatives, ni les numéros de série, les données d'achat, les fournisseurs, les notes, les maintenances, les interventions ou les alertes. Les autres pages et API lui sont interdites; les API des équipements refusent également toute écriture.
+Le compte invité est en lecture seule. Il ne voit ni les informations d'affectation nominatives dans l'application, ni les numéros de série, les données d'achat, les fournisseurs, les notes, les maintenances, les interventions ou les alertes. Son rapport d'équipements comprend explicitement le nom de l'utilisateur assigné, le département, le service et le nom de l'équipement. Les autres pages et API lui sont interdites; les API des équipements refusent également toute écriture.
 
 ## Configuration du secret JWT
 
