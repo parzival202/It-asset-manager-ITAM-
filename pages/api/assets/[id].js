@@ -7,12 +7,29 @@ function n(v) {
 }
 
 export default async function handler(req, res) {
-  const user = await requireAuth(req, res);
+  const user = await requireAuth(req, res, { allowGuestReadOnly: true });
   if (!user) return;
+  if (user.role === "guest" && req.method !== "GET")
+    return res.status(403).json({ error: "Accès en lecture seule" });
+  if (!["GET", "PUT", "DELETE"].includes(req.method)) return res.status(405).end();
   const db = getDb();
   const { id } = req.query;
 
   if (req.method === "GET") {
+    if (user.role === "guest") {
+      const asset = await db.execute({
+        sql: `SELECT a.id, a.asset_tag, a.name, a.type, a.status, a.brand, a.model,
+                     a.operating_system, a.ram, a.storage,
+                     s.name as site_name, d.name as department_name
+              FROM assets a
+              LEFT JOIN sites s ON a.site_id = s.id
+              LEFT JOIN departments d ON a.department_id = d.id
+              WHERE a.id = ?`,
+        args: [id]
+      });
+      if (!asset.rows[0]) return res.status(404).json({ error: "Equipement introuvable" });
+      return res.json(asset.rows[0]);
+    }
     const asset = await db.execute({
       sql: `SELECT a.*, s.name as site_name, d.name as department_name
             FROM assets a
@@ -34,9 +51,12 @@ export default async function handler(req, res) {
     const interventions = await db.execute({
       sql: `SELECT i.*
             FROM interventions i
-            WHERE i.asset_id = ?
+            WHERE i.asset_id = ? OR EXISTS (
+              SELECT 1 FROM intervention_assets ia
+              WHERE ia.intervention_id = i.id AND ia.asset_id = ?
+            )
             ORDER BY i.date DESC, i.created_at DESC`,
-      args: [id]
+      args: [id, id]
     });
     const alerts = await db.execute({
       sql: `SELECT * FROM alerts WHERE asset_id = ? ORDER BY created_at DESC`,

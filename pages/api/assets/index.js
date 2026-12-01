@@ -9,24 +9,41 @@ function n(v) {
 }
 
 export default async function handler(req, res) {
-  const user = await requireAuth(req, res);
+  const user = await requireAuth(req, res, { allowGuestReadOnly: true });
   if (!user) return;
-  await initDb();
-  await seedDb();
+  if (user.role === "guest" && req.method !== "GET")
+    return res.status(403).json({ error: "Accès en lecture seule" });
+  if (req.method !== "GET" && req.method !== "POST") return res.status(405).end();
+  if (user.role !== "guest") {
+    await initDb();
+    await seedDb();
+  }
   const db = getDb();
 
   if (req.method === "GET") {
     const { search, type, status, site_id, department_id } = req.query;
-    let sql = `SELECT a.*, s.name as site_name, d.name as department_name
+    let sql = `SELECT a.id, a.asset_tag, a.name, a.type, a.status, a.brand, a.model,
+                      a.operating_system, a.ram, a.storage, a.site_id, a.department_id,
+                      s.name as site_name, d.name as department_name
                FROM assets a
                LEFT JOIN sites s ON a.site_id = s.id
                LEFT JOIN departments d ON a.department_id = d.id
                WHERE 1=1`;
+    if (user.role !== "guest") {
+      sql = `SELECT a.*, s.name as site_name, d.name as department_name
+             FROM assets a
+             LEFT JOIN sites s ON a.site_id = s.id
+             LEFT JOIN departments d ON a.department_id = d.id
+             WHERE 1=1`;
+    }
     const args = [];
     if (search) {
-      sql += ` AND (a.name LIKE ? OR a.asset_tag LIKE ? OR a.serial_number LIKE ? OR a.assigned_user_name LIKE ?)`;
       const q = `%${search}%`;
-      args.push(q, q, q, q);
+      sql += user.role === "guest"
+        ? ` AND (a.name LIKE ? OR a.asset_tag LIKE ?)`
+        : ` AND (a.name LIKE ? OR a.asset_tag LIKE ? OR a.serial_number LIKE ? OR a.assigned_user_name LIKE ?)`;
+      args.push(q, q);
+      if (user.role !== "guest") args.push(q, q);
     }
     if (type)    { sql += ` AND a.type = ?`;    args.push(type); }
     if (status)  { sql += ` AND a.status = ?`;  args.push(status); }

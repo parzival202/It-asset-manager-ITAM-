@@ -53,6 +53,12 @@ export function AuthProvider({ children }) {
     if (!loading && !user && router.pathname !== "/login") router.replace("/login");
   }, [user, loading, router.pathname]);
 
+  useEffect(() => {
+    if (user?.role === "guest" && router.pathname !== "/" && router.pathname !== "/assets" && router.pathname !== "/assets/[id]") {
+      router.replace("/");
+    }
+  }, [user, router.pathname]);
+
   const login = (token, userData) => {
     localStorage.setItem("itam_token", token);
     localStorage.setItem("itam_user", JSON.stringify(userData));

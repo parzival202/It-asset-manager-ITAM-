@@ -393,36 +393,6 @@ export default function DashboardStats({ title = "Dashboard" }) {
         <div className="card"><div className="section-title" style={{marginBottom:14}}>Consommables les plus sollicités</div><HBarChart data={(consumables?.top||[]).map(r=>({name:r.name,count:Number(r.quantity)}))} labelKey="name" valueKey="count" color="var(--accent2)"/><div style={{marginTop:14,fontSize:12,color:(consumables?.lowStock||0)>0?"var(--danger)":"var(--success)"}}>{consumables?.lowStock||0} référence(s) au seuil d’alerte</div></div>
       </div>
 
-      {/* ── Maintenances ─────────────────────────────────────── */}
-      <div style={{marginBottom:8}}>
-        <div style={{fontSize:13,fontWeight:600,color:"var(--text3)",textTransform:"uppercase",letterSpacing:".05em",marginBottom:14}}>Maintenances</div>
-      </div>
-      <div className="grid2 mb-20" style={{gap:16}}>
-        <div className="card">
-          <div className="section-title" style={{marginBottom:14}}>Préventives vs correctives — 6 mois</div>
-          <BarGroupChart data={maintMonthData} months={last6months}/>
-        </div>
-        <div className="card">
-          <div className="section-title" style={{marginBottom:14}}>Répartition globale</div>
-          <DonutChart segments={
-            (maintenances.byType||[]).map(r => ({
-              label: r.type==="preventive"?"Préventive":r.type==="corrective"?"Corrective":r.type==="replacement"?"Remplacement":"Autre",
-              value: Number(r.count),
-              color: r.type==="preventive"?"var(--success)":r.type==="corrective"?"var(--danger)":r.type==="replacement"?"var(--warning)":"var(--info)",
-            }))
-          }/>
-          {ratio !== null && (
-            <div style={{marginTop:16,padding:"10px 14px",background:"var(--bg3)",borderRadius:8,fontSize:13}}>
-              <span style={{color:"var(--text2)"}}>Ratio préventif / total : </span>
-              <span style={{fontWeight:600,color:ratio>=60?"var(--success)":"var(--warning)"}}>{ratio}%</span>
-              <span style={{fontSize:11,color:"var(--text3)",marginLeft:6}}>
-                {ratio >= 60 ? "— Bon équilibre ✓" : "— À améliorer"}
-              </span>
-            </div>
-          )}
-        </div>
-      </div>
-
       {/* ── Interventions ────────────────────────────────────── */}
       <div style={{marginBottom:8}}>
         <div style={{fontSize:13,fontWeight:600,color:"var(--text3)",textTransform:"uppercase",letterSpacing:".05em",marginBottom:14}}>Interventions</div>
@@ -461,6 +431,36 @@ export default function DashboardStats({ title = "Dashboard" }) {
               ))
             }
           </div>
+        </div>
+      </div>
+
+      {/* ── Maintenances ─────────────────────────────────────── */}
+      <div style={{marginBottom:8}}>
+        <div style={{fontSize:13,fontWeight:600,color:"var(--text3)",textTransform:"uppercase",letterSpacing:".05em",marginBottom:14}}>Maintenances</div>
+      </div>
+      <div className="grid2 mb-20" style={{gap:16}}>
+        <div className="card">
+          <div className="section-title" style={{marginBottom:14}}>Préventives vs correctives — 6 mois</div>
+          <BarGroupChart data={maintMonthData} months={last6months}/>
+        </div>
+        <div className="card">
+          <div className="section-title" style={{marginBottom:14}}>Répartition globale</div>
+          <DonutChart segments={
+            (maintenances.byType||[]).map(r => ({
+              label: r.type==="preventive"?"Préventive":r.type==="corrective"?"Corrective":r.type==="replacement"?"Remplacement":"Autre",
+              value: Number(r.count),
+              color: r.type==="preventive"?"var(--success)":r.type==="corrective"?"var(--danger)":r.type==="replacement"?"var(--warning)":"var(--info)",
+            }))
+          }/>
+          {ratio !== null && (
+            <div style={{marginTop:16,padding:"10px 14px",background:"var(--bg3)",borderRadius:8,fontSize:13}}>
+              <span style={{color:"var(--text2)"}}>Ratio préventif / total : </span>
+              <span style={{fontWeight:600,color:ratio>=60?"var(--success)":"var(--warning)"}}>{ratio}%</span>
+              <span style={{fontSize:11,color:"var(--text3)",marginLeft:6}}>
+                {ratio >= 60 ? "— Bon équilibre ✓" : "— À améliorer"}
+              </span>
+            </div>
+          )}
         </div>
       </div>
 

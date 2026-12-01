@@ -25,12 +25,13 @@ export default function Layout({ children, title, actions, alertCount = 0 }) {
   );
   const { user, logout } = auth;
   const initials = user?.name?.split(" ").map(n=>n[0]).join("").slice(0,2).toUpperCase()||"?";
+  const visibleNav = user?.role === "guest" ? NAV.filter(item => item.href === "/" || item.href === "/assets") : NAV;
   return (
     <div className="layout">
       <aside className="sidebar">
         <div className="sidebar-logo"><h1>IT Asset Manager</h1><span>Gestion du parc</span></div>
         <nav className="sidebar-nav">
-          {NAV.map(item=>(
+          {visibleNav.map(item=>(
             <button key={item.href} className={`nav-item${router.pathname===item.href||(item.href!=="/"&&router.pathname.startsWith(item.href))?" active":""}`} onClick={()=>router.push(item.href)}>
               {item.icon}{item.label}
               {item.badge&&alertCount>0&&<span className="nav-badge">{alertCount}</span>}
@@ -41,7 +42,7 @@ export default function Layout({ children, title, actions, alertCount = 0 }) {
           <div className="user-avatar">{initials}</div>
           <div className="user-info" style={{flex:1,minWidth:0}}>
             <p style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{user?.name}</p>
-            <span>{user?.role==="admin"?"Administrateur":"Technicien"}</span>
+            <span>{user?.role==="admin"?"Administrateur":user?.role==="guest"?"Invité":"Technicien"}</span>
           </div>
           <button onClick={logout} style={{background:"none",border:"none",color:"var(--text3)",cursor:"pointer",padding:"4px",display:"flex",alignItems:"center"}}>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg>

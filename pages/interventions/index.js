@@ -30,22 +30,111 @@ function parseColorQuantities(value) {
   try { return typeof value === "string" ? JSON.parse(value || "{}") : value || {}; } catch { return {}; }
 }
 
+function parseInterventionAssets(intervention) {
+  try {
+    const linked = typeof intervention.assets_json === "string"
+      ? JSON.parse(intervention.assets_json || "[]")
+      : intervention.assets_json || [];
+    if (linked.length) return linked;
+  } catch {}
+  return intervention.asset_id
+    ? [{ id: intervention.asset_id, name: intervention.asset_name, asset_tag: intervention.asset_tag }]
+    : [];
+}
+
 function formatColorQuantities(value) {
   return Object.entries(parseColorQuantities(value)).filter(([, quantity]) => Number(quantity) > 0).map(([color, quantity]) => `${INTERVENTION_COLORS[color] || color}: ${quantity}`).join(" · ");
+}
+
+function AssetPicker({ assets, meta, selectedIds, onChange, onClose }) {
+  const [query, setQuery] = useState("");
+  const [siteId, setSiteId] = useState("");
+  const [departmentId, setDepartmentId] = useState("");
+  const [type, setType] = useState("");
+  const [status, setStatus] = useState("");
+  const [selection, setSelection] = useState(selectedIds.map(Number));
+  const departments = meta.deptsBySite(siteId);
+  const filtered = assets.filter(asset => {
+    const text = `${asset.name || ""} ${asset.asset_tag || ""} ${asset.brand || ""} ${asset.model || ""}`.toLowerCase();
+    return (!query || text.includes(query.toLowerCase()))
+      && (!siteId || String(asset.site_id) === siteId)
+      && (!departmentId || String(asset.department_id) === departmentId)
+      && (!type || asset.type === type)
+      && (!status || asset.status === status);
+  });
+  const toggle = id => setSelection(current => current.includes(Number(id))
+    ? current.filter(selected => selected !== Number(id))
+    : [...current, Number(id)]);
+
+  return (
+    <div className="modal-overlay" style={{zIndex:210}} onClick={event => event.target === event.currentTarget && onClose()}>
+      <div className="modal" style={{maxWidth:760}}>
+        <div className="modal-header">
+          <h3>Choisir les équipements concernés</h3>
+          <button type="button" onClick={onClose} style={{background:"none",border:"none",color:"var(--text2)",cursor:"pointer",fontSize:20}}>×</button>
+        </div>
+        <div className="modal-body">
+          <div className="form-group">
+            <label className="form-label">Rechercher</label>
+            <input autoFocus className="form-input" value={query} onChange={event => setQuery(event.target.value)} placeholder="Nom, tag, marque ou modèle..."/>
+          </div>
+          <div className="form-grid">
+            <select aria-label="Filtrer par département" className="form-input form-select" value={siteId} onChange={event => {setSiteId(event.target.value);setDepartmentId("");}}>
+              <option value="">Tous les départements</option>
+              {meta.sites.map(site => <option key={site.id} value={site.id}>{site.name}</option>)}
+            </select>
+            <select aria-label="Filtrer par service" className="form-input form-select" value={departmentId} onChange={event => setDepartmentId(event.target.value)}>
+              <option value="">Tous les services</option>
+              {departments.map(department => <option key={department.id} value={department.id}>{department.name}</option>)}
+            </select>
+            <select aria-label="Filtrer par type" className="form-input form-select" value={type} onChange={event => setType(event.target.value)}>
+              <option value="">Tous les types</option>
+              {Object.entries({laptop:"Laptop",screen:"Écran",uc:"UC",printer:"Imprimante",all_in_one:"Tout-en-un",scanner:"Scanner"}).map(([value,label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+            <select aria-label="Filtrer par statut" className="form-input form-select" value={status} onChange={event => setStatus(event.target.value)}>
+              <option value="">Tous les statuts</option>
+              {Object.entries({in_service:"En service",maintenance:"En maintenance",retired:"Retiré",storage:"En stock"}).map(([value,label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </div>
+          <div style={{fontSize:12,color:"var(--text3)",margin:"10px 0"}}>{filtered.length} équipement(s) · {selection.length} sélectionné(s)</div>
+          <div style={{maxHeight:"42vh",overflowY:"auto",border:"1px solid var(--border)",borderRadius:8}}>
+            {filtered.length ? filtered.map(asset => (
+              <label key={asset.id} style={{display:"flex",alignItems:"center",gap:12,padding:"10px 12px",borderBottom:"1px solid var(--border)",cursor:"pointer"}}>
+                <input type="checkbox" checked={selection.includes(Number(asset.id))} onChange={() => toggle(asset.id)}/>
+                <span style={{flex:1,minWidth:0}}>
+                  <span style={{display:"block",fontSize:13,fontWeight:500}}>{asset.name}</span>
+                  <span style={{display:"block",fontSize:11,color:"var(--text3)"}}>{asset.asset_tag} · {asset.site_name || "Sans département"}{asset.department_name ? ` / ${asset.department_name}` : ""}</span>
+                </span>
+                <span className="badge badge-neutral">{asset.type}</span>
+                <span className={`badge badge-${asset.status === "in_service" ? "success" : asset.status === "maintenance" ? "warning" : "neutral"}`}>{asset.status === "in_service" ? "En service" : asset.status === "maintenance" ? "En maintenance" : asset.status === "retired" ? "Retiré" : "En stock"}</span>
+              </label>
+            )) : <div className="empty-state"><p>Aucun équipement ne correspond aux filtres.</p></div>}
+          </div>
+        </div>
+        <div className="modal-footer">
+          <button type="button" className="btn btn-ghost" onClick={() => setSelection([])}>Tout désélectionner</button>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>Annuler</button>
+          <button type="button" className="btn btn-primary" onClick={() => onChange(selection)}>Valider la sélection ({selection.length})</button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function InterventionModal({ intervention, meta, assets, consumables, onClose, onSave }) {
   const isEdit = !!intervention;
   const today  = new Date().toISOString().split("T")[0];
-    const [form, setForm] = useState(intervention ? {...intervention, intervention_type: intervention.intervention_type || "dépannage", asset_status: intervention.asset_status || "in_service", consumables: intervention.consumables_json ? JSON.parse(intervention.consumables_json).map(line => ({...line, color_quantities: parseColorQuantities(line.color_quantities)})) : []} : { status:"done", intervention_type:"dépannage", asset_status:"in_service", date: today, consumables:[] });
+  const [form, setForm] = useState(intervention ? {...intervention, asset_ids:parseInterventionAssets(intervention).map(asset => String(asset.id)), intervention_type: intervention.intervention_type || "dépannage", asset_status: intervention.asset_status || "", consumables: intervention.consumables_json ? JSON.parse(intervention.consumables_json).map(line => ({...line, color_quantities: parseColorQuantities(line.color_quantities)})) : []} : { status:"done", intervention_type:"dépannage", asset_status:"in_service", date: today, asset_ids:[], consumables:[] });
   const [loading, setLoading] = useState(false);
   const [error, setError]     = useState("");
+  const [assetPickerOpen, setAssetPickerOpen] = useState(false);
   const requestClose = useFormExitGuard(form, onClose);
   const set = (k,v) => setForm(f => ({...f, [k]: v}));
   const depts = meta.deptsBySite(form.site_id);
   const addConsumable=()=>set("consumables",[...(form.consumables||[]),{consumable_id:"",quantity:1,color_quantities:{}}]);
   const changeConsumable=(i,k,v)=>setForm(current=>({...current,consumables:current.consumables.map((x,n)=>n===i?{...x,[k]:v}:x)}));
   const selectedConsumable = line => consumables.find(item => Number(item.id) === Number(line.consumable_id));
+  const selectedAssets = (form.asset_ids || []).map(id => assets.find(asset => Number(asset.id) === Number(id))).filter(Boolean);
   const setColorQuantity = (index, color, value) => set("consumables", form.consumables.map((line, lineIndex) => lineIndex === index ? {...line, color_quantities:{...(line.color_quantities || {}), [color]:value}, quantity:Object.values({...line.color_quantities, [color]:value}).reduce((total, amount) => total + (Number(amount) || 0), 0)} : line));
 
   async function submit(e) {
@@ -104,11 +193,15 @@ function InterventionModal({ intervention, meta, assets, consumables, onClose, o
             </div>
 
             <div className="form-group">
-              <label className="form-label">Equipement concerné <span style={{color:"var(--text3)",fontSize:11}}>(optionnel)</span></label>
-              <select className="form-input form-select" value={form.asset_id||""} onChange={e=>set("asset_id",e.target.value)}>
-                <option value="">— Aucun / Non identifié —</option>
-                {assets.map(a=><option key={a.id} value={a.id}>{a.name} ({a.asset_tag})</option>)}
-              </select>
+              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12}}>
+                <label className="form-label" style={{margin:0}}>Équipements concernés <span style={{color:"var(--text3)",fontSize:11}}>(optionnel)</span></label>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAssetPickerOpen(true)}>+ Ajouter un équipement concerné</button>
+              </div>
+              {selectedAssets.length ? (
+                <div style={{display:"flex",flexWrap:"wrap",gap:8,marginTop:10}}>
+                  {selectedAssets.map(asset => <span key={asset.id} className="badge badge-info" style={{display:"inline-flex",alignItems:"center",gap:6,padding:"6px 9px"}}>{asset.name} <span className="mono">{asset.asset_tag}</span><button type="button" aria-label={`Retirer ${asset.name}`} onClick={() => set("asset_ids",form.asset_ids.filter(id => Number(id) !== Number(asset.id)))} style={{border:0,background:"none",color:"inherit",cursor:"pointer",fontSize:15,padding:0}}>×</button></span>)}
+                </div>
+              ) : <div style={{fontSize:12,color:"var(--text3)",marginTop:8}}>Aucun équipement sélectionné.</div>}
             </div>
 
             <div className="form-grid">
@@ -122,7 +215,8 @@ function InterventionModal({ intervention, meta, assets, consumables, onClose, o
               </div>
               <div className="form-group">
                 <label className="form-label">Statut de l'équipement</label>
-                <select className="form-input form-select" value={form.asset_status || "in_service"} onChange={e=>set("asset_status", e.target.value)}>
+                <select className="form-input form-select" value={form.asset_status ?? "in_service"} onChange={e=>set("asset_status", e.target.value)}>
+                  <option value="">Ne pas modifier le statut</option>
                   <option value="in_service">En service</option>
                   <option value="maintenance">En panne / en maintenance</option>
                   <option value="retired">Retiré</option>
@@ -163,12 +257,14 @@ function InterventionModal({ intervention, meta, assets, consumables, onClose, o
           </div>
         </form>
       </div>
+      {assetPickerOpen && <AssetPicker assets={assets} meta={meta} selectedIds={form.asset_ids || []} onChange={selection => {set("asset_ids",selection.map(String));setAssetPickerOpen(false);}} onClose={() => setAssetPickerOpen(false)}/>}
     </div>
   );
 }
 
 function DetailModal({ item, onClose, onExport }) {
   const consumables = item.consumables_json ? JSON.parse(item.consumables_json).map(line => ({...line, color_quantities: parseColorQuantities(line.color_quantities)})) : [];
+  const linkedAssets = parseInterventionAssets(item);
   return (
     <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="modal" style={{ maxWidth:500 }}>
@@ -186,7 +282,7 @@ function DetailModal({ item, onClose, onExport }) {
           <div className="kv"><span className="kv-label">Date</span><span className="kv-val">{fmtDate(item.date)}</span></div>
           <div className="kv"><span className="kv-label">Durée</span><span className="kv-val">{fmtDuration(item.duration_min)}</span></div>
           <div className="kv"><span className="kv-label">Technicien</span><span className="kv-val">{item.performed_by||"—"}</span></div>
-          {item.asset_name && <div className="kv"><span className="kv-label">Equipement</span><span className="kv-val">{item.asset_name} <span className="mono" style={{fontSize:11}}>({item.asset_tag})</span></span></div>}
+          <div className="kv" style={{alignItems:"flex-start"}}><span className="kv-label">Équipements</span><span className="kv-val">{linkedAssets.length ? linkedAssets.map(asset => <div key={asset.id}>{asset.name} <span className="mono" style={{fontSize:11}}>({asset.asset_tag})</span></div>) : "—"}</span></div>
 
           {item.description && (
             <div style={{marginTop:16}}>
@@ -232,11 +328,12 @@ export default function Interventions() {
 
   function exportDetail(item) {
     const consumablesUsed = item.consumables_json ? JSON.parse(item.consumables_json).map(line => ({...line, color_quantities: parseColorQuantities(line.color_quantities)})) : [];
+    const linkedAssets = parseInterventionAssets(item);
     const rows = [
       ["Date", fmtDate(item.date)],
       ["Durée", fmtDuration(item.duration_min)],
       ["Technicien", item.performed_by || "—"],
-      ["Équipement", item.asset_name ? `${item.asset_name} (${item.asset_tag || ""})` : "—"],
+      ["Équipements", linkedAssets.length ? linkedAssets.map(asset => `${asset.name} (${asset.asset_tag || ""})`).join(", ") : "—"],
       ["Service", item.department_name || "—"],
       ["Description", item.description || "—"],
       ...consumablesUsed.map(line => ["Consommable", `${line.name || "Consommable"} — ${formatColorQuantities(line.color_quantities) || `Quantité : ${line.quantity}`}`]),
@@ -263,7 +360,10 @@ export default function Interventions() {
         </div>
       )
     },
-    { label:"Equipement",  accessor:"asset_name",    sortable:true, render: r => r.asset_name ? <div><div style={{fontSize:13}}>{r.asset_name}</div><div className="mono" style={{fontSize:11}}>{r.asset_tag}</div></div> : <span className="text-faint">—</span> },
+    { label:"Équipements", accessor:"asset_name", sortable:true, render: r => {
+      const linked = parseInterventionAssets(r);
+      return linked.length ? <div>{linked.map(asset => <div key={asset.id} style={{fontSize:12}}>{asset.name} <span className="mono" style={{fontSize:10}}>{asset.asset_tag}</span></div>)}</div> : <span className="text-faint">—</span>;
+    } },
     { label:"Technicien",  accessor:"performed_by",  sortable:true, render: r => r.performed_by || <span className="text-faint">—</span> },
     { label:"Date",        accessor:"date",          sortable:true, render: r => fmtDate(r.date) },
     { label:"Durée",       accessor:"duration_min",  sortable:true, render: r => fmtDuration(r.duration_min) },
@@ -280,8 +380,8 @@ export default function Interventions() {
   ];
 
   const totalDuration = interventions.reduce((s, i) => s + (i.duration_min || 0), 0);
-  const reportHeaders=["Titre","Service","Département","Équipement","Technicien","Date","Durée","Statut"];
-  const reportRows=interventions.map(i=>[i.title,i.department_name||"—",i.site_name||"—",i.asset_name||"—",i.performed_by||"—",fmtDate(i.date),fmtDuration(i.duration_min),STATUS_LABELS[i.status]||i.status]);
+  const reportHeaders=["Titre","Service","Département","Équipements","Technicien","Date","Durée","Statut"];
+  const reportRows=interventions.map(i=>[i.title,i.department_name||"—",i.site_name||"—",parseInterventionAssets(i).map(asset=>`${asset.name} (${asset.asset_tag||""})`).join(", ")||"—",i.performed_by||"—",fmtDate(i.date),fmtDuration(i.duration_min),STATUS_LABELS[i.status]||i.status]);
 
   return (
   <Layout title="Interventions" alertCount={alertCount} actions={<div style={{display:"flex",gap:8}}>

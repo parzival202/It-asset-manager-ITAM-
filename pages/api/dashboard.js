@@ -2,8 +2,24 @@ import { getDb, initDb, seedDb } from "../../lib/db";
 import { requireAuth } from "../../lib/auth";
 
 export default async function handler(req, res) {
-  const user = await requireAuth(req, res);
+  const user = await requireAuth(req, res, { allowGuestReadOnly: true });
   if (!user) return;
+  if (req.method !== "GET") return res.status(405).end();
+  if (user.role === "guest") {
+    const db = getDb();
+    const [total, byType, byStatus] = await Promise.all([
+      db.execute("SELECT COUNT(*) as total FROM assets"),
+      db.execute("SELECT type, COUNT(*) as count FROM assets GROUP BY type"),
+      db.execute("SELECT status, COUNT(*) as count FROM assets GROUP BY status"),
+    ]);
+    return res.json({
+      stats: {
+        total_assets: Number(total.rows[0].total),
+        by_type: byType.rows,
+        by_status: byStatus.rows,
+      },
+    });
+  }
   await initDb(); await seedDb();
   const db = getDb();
 

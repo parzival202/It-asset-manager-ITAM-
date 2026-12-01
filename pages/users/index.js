@@ -4,9 +4,10 @@ import DataTable from "../../components/DataTable";
 import { useUsers } from "../../hooks/useUsers";
 import { useAlerts } from "../../hooks/useAlerts";
 import { useAuth } from "../../context/AuthContext";
+import { useFormExitGuard } from "../../hooks/useFormExitGuard";
 
-const ROLE_LABELS = { admin: "Administrateur", technician: "Technicien" };
-const ROLE_COLORS = { admin: "badge-danger", technician: "badge-info" };
+const ROLE_LABELS = { admin: "Administrateur", technician: "Technicien", guest: "Invité" };
+const ROLE_COLORS = { admin: "badge-danger", technician: "badge-info", guest: "badge-neutral" };
 
 function fmtDate(d) {
   if (!d) return "—";
@@ -26,6 +27,7 @@ function UserModal({ user, onClose, onSave, currentUserId }) {
   );
   const [loading, setLoading] = useState(false);
   const [errors, setErrors]   = useState({});
+  const requestClose = useFormExitGuard(form, onClose);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
   function validate() {
@@ -46,17 +48,17 @@ function UserModal({ user, onClose, onSave, currentUserId }) {
       const payload = { ...form };
       if (!payload.password) delete payload.password;
       await onSave(payload);
-      onClose();
+      requestClose(true);
     } catch (err) { setErrors({ global: err.message }); }
     finally { setLoading(false); }
   }
 
   return (
-    <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
+    <div className="modal-overlay" onClick={e => e.target === e.currentTarget && requestClose()}>
       <div className="modal" style={{ maxWidth: 480 }}>
         <div className="modal-header">
           <h3>{isEdit ? "Modifier l'utilisateur" : "Ajouter un utilisateur"}</h3>
-          <button onClick={onClose} style={{ background:"none",border:"none",color:"var(--text2)",cursor:"pointer",fontSize:20 }}>×</button>
+          <button type="button" onClick={() => requestClose()} style={{ background:"none",border:"none",color:"var(--text2)",cursor:"pointer",fontSize:20 }}>×</button>
         </div>
         <form onSubmit={submit}>
           <div className="modal-body">
@@ -78,6 +80,7 @@ function UserModal({ user, onClose, onSave, currentUserId }) {
               <label className="form-label">Rôle</label>
               <select className="form-input form-select" value={form.role} onChange={e => set("role", e.target.value)}>
                 <option value="technician">Technicien</option>
+                <option value="guest">Invité (consultation)</option>
                 <option value="admin">Administrateur</option>
               </select>
             </div>
@@ -99,7 +102,7 @@ function UserModal({ user, onClose, onSave, currentUserId }) {
             )}
           </div>
           <div className="modal-footer">
-            <button type="button" className="btn btn-ghost" onClick={onClose}>Annuler</button>
+            <button type="button" className="btn btn-ghost" onClick={() => requestClose()}>Annuler</button>
             <button type="submit" className="btn btn-primary" disabled={loading}>
               {loading ? "Enregistrement..." : isEdit ? "Modifier" : "Ajouter"}
             </button>

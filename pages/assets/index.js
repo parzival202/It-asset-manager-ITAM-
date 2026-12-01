@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/router";
 import Layout from "../../components/Layout";
 import DataTable from "../../components/DataTable";
@@ -6,6 +6,7 @@ import { useAssets } from "../../hooks/useAssets";
 import { useAlerts } from "../../hooks/useAlerts";
 import { useMeta } from "../../hooks/useMeta";
 import { useFormExitGuard } from "../../hooks/useFormExitGuard";
+import { useAuth } from "../../context/AuthContext";
 import { api } from "../../lib/api";
 import { downloadExcel, printReport } from "../../lib/reportExport";
 
@@ -267,7 +268,45 @@ function ReportModal({ assets, meta, onClose }) {
   );
 }
 
-export default function Assets() {
+function GuestAssets() {
+  const router = useRouter();
+  const [assets, setAssets] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    api.assets.list()
+      .then(setAssets)
+      .catch(err => setError(err.message))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const columns = [
+    { label:"Tag", accessor:"asset_tag", sortable:true, render: row => <span className="mono">{row.asset_tag}</span> },
+    { label:"Equipement", accessor:"name", sortable:true, render: row => <div><span style={{fontWeight:500}}>{row.name}</span>{row.brand && <div style={{fontSize:11,color:"var(--text3)"}}>{row.brand}{row.model ? ` · ${row.model}` : ""}</div>}</div> },
+    { label:"Type", accessor:"type", sortable:true, render: row => <span className="badge badge-neutral">{TYPE_LABELS[row.type] || row.type}</span> },
+    { label:"Statut", accessor:"status", sortable:true, render: row => <span className={`badge badge-${STATUS_COLORS[row.status] || "neutral"}`}>{STATUS_LABELS[row.status] || row.status}</span> },
+    { label:"Département / Service", accessor:"site_name", sortable:true, render: row => <div>{row.site_name || "—"}{row.department_name && <div style={{fontSize:11,color:"var(--text3)"}}>{row.department_name}</div>}</div> },
+  ];
+
+  return (
+    <Layout title="Equipements">
+      {error && <div className="error-msg">{error}</div>}
+      <DataTable
+        columns={columns}
+        data={assets}
+        loading={loading}
+        emptyMessage="Aucun équipement trouvé"
+        onRowClick={row => router.push(`/assets/${row.id}`)}
+        searchable
+        searchPlaceholder="Nom ou tag..."
+        pageSize={25}
+      />
+    </Layout>
+  );
+}
+
+function ManagedAssets() {
   const router = useRouter();
   const [filters, setFilters] = useState({ search:"", type:"", status:"", site_id:"", department_id:"" });
   const [modal, setModal]     = useState(false);
@@ -377,4 +416,9 @@ export default function Assets() {
       {reportModal && <ReportModal assets={reportAssets} meta={meta} onClose={() => setReportModal(false)} />}
     </Layout>
   );
+}
+
+export default function Assets() {
+  const { user } = useAuth();
+  return user?.role === "guest" ? <GuestAssets /> : <ManagedAssets />;
 }

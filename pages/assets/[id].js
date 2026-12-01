@@ -1,4 +1,5 @@
 import { useRouter } from "next/router";
+import { useAuth } from "../../context/AuthContext";
 import Layout from "../../components/Layout";
 import { useAsset } from "../../hooks/useAsset";
 import { useMaintenances } from "../../hooks/useMaintenances";
@@ -71,7 +72,37 @@ function MaintModal({assetId,meta,maint,onClose,onSave}){
 
 function KV({label,value,children}){return(<div className="kv"><span className="kv-label">{label}</span><span className="kv-val">{children??value??"—"}</span></div>);}
 
-export default function AssetDetail(){
+function GuestAssetDetail(){
+  const router=useRouter();
+  const {id}=router.query;
+  const {asset,loading,error}=useAsset(id);
+
+  if(loading) return <Layout title="Chargement..."><div style={{display:"flex",justifyContent:"center",padding:60}}><div className="spinner"/></div></Layout>;
+  if(error||!asset) return <Layout title="Erreur"><div className="card"><p className="text-muted">{error||"Equipement introuvable."}</p></div></Layout>;
+
+  return(
+    <Layout title="Equipement" actions={<button className="btn btn-ghost" onClick={()=>router.push("/assets")}>← Retour</button>}>
+      <div className="card mb-16">
+        <div style={{fontSize:20,fontWeight:600,marginBottom:8}}>{asset.name}</div>
+        <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+          <span className="badge badge-neutral">{TYPE_LABELS[asset.type]||asset.type}</span>
+          <span className={`badge badge-${STATUS_COLORS[asset.status]||"neutral"}`}>{STATUS_LABELS[asset.status]||asset.status}</span>
+          {asset.site_name&&<span className="badge badge-info">{asset.site_name}</span>}
+          {asset.department_name&&<span className="badge badge-neutral">{asset.department_name}</span>}
+        </div>
+      </div>
+      <div className="card">
+        <div className="section-title">Informations de l'équipement</div>
+        <div className="kv"><span className="kv-label">Tag</span><span className="kv-val mono">{asset.asset_tag}</span></div>
+        <div className="kv"><span className="kv-label">Marque / Modèle</span><span className="kv-val">{[asset.brand,asset.model].filter(Boolean).join(" ")||"—"}</span></div>
+        <div className="kv"><span className="kv-label">Système</span><span className="kv-val">{asset.operating_system||"—"}</span></div>
+        <div className="kv"><span className="kv-label">RAM / Stockage</span><span className="kv-val">{[asset.ram,asset.storage].filter(Boolean).join(" · ")||"—"}</span></div>
+      </div>
+    </Layout>
+  );
+}
+
+function ManagedAssetDetail(){
   const router=useRouter();
   const {id}=router.query;
   const {asset,loading,reload}=useAsset(id);
@@ -258,4 +289,9 @@ export default function AssetDetail(){
       {modal&&<MaintModal assetId={id} meta={meta} maint={editingMaint} onClose={()=>{setModal(false);setEditingMaint(null);}} onSave={handleMaintSave}/>}
     </Layout>
   );
+}
+
+export default function AssetDetail() {
+  const { user } = useAuth();
+  return user?.role === "guest" ? <GuestAssetDetail /> : <ManagedAssetDetail />;
 }

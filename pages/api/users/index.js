@@ -10,6 +10,7 @@ export default async function handler(req, res) {
   const db = getDb();
 
   if (req.method === "GET") {
+    if (user.role !== "admin") return res.status(403).json({ error: "Accès réservé aux administrateurs" });
     const result = await db.execute(
       "SELECT id, full_name, email, role, is_active, created_at FROM users ORDER BY full_name"
     );
@@ -20,6 +21,8 @@ export default async function handler(req, res) {
     if (user.role !== "admin") return res.status(403).json({ error: "Accès réservé aux administrateurs" });
     const { full_name, email, password, role } = req.body;
     if (!full_name || !email || !password) return res.status(400).json({ error: "Nom, email et mot de passe requis" });
+    if (role && !["admin", "technician", "guest"].includes(role))
+      return res.status(400).json({ error: "Rôle invalide" });
     const existing = await db.execute({ sql: "SELECT id FROM users WHERE email = ?", args: [email] });
     if (existing.rows.length > 0) return res.status(409).json({ error: "Cet email est déjà utilisé" });
     const hash = await bcrypt.hash(password, 10);

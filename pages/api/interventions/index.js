@@ -2,6 +2,7 @@ import { getDb } from "../../../lib/db";
 import { requireAuth } from "../../../lib/auth";
 import { initDb } from "../../../lib/db";
 import { syncInterventionConsumables } from "../../../lib/consumables";
+import { getInterventionAssetIds, saveInterventionAssets, validateInterventionAssetIds } from "../../../lib/interventions";
 
 function n(v) { return (v === undefined || v === "" || v === null) ? null : v; }
 
@@ -84,6 +85,9 @@ export default async function handler(req, res) {
     const { site_id, department_id, from, to } = req.query;
     let sql = `
       SELECT i.*, s.name as site_name, d.name as department_name, a.name as asset_name, a.asset_tag,
+      (SELECT json_group_array(json_object('id', linked.id, 'name', linked.name, 'asset_tag', linked.asset_tag))
+       FROM intervention_assets ia JOIN assets linked ON linked.id=ia.asset_id
+       WHERE ia.intervention_id=i.id) as assets_json,
       (SELECT json_group_array(json_object('consumable_id',ic.consumable_id,'quantity',ic.quantity,'color_quantities',ic.color_quantities,'name',c.name)) FROM intervention_consumables ic JOIN consumables c ON c.id=ic.consumable_id WHERE ic.intervention_id=i.id) as consumables_json
       FROM interventions i
       LEFT JOIN sites s ON i.site_id = s.id
@@ -102,27 +106,33 @@ export default async function handler(req, res) {
   }
 
   if (req.method === "POST") {
-    const { title, description, site_id, department_id, asset_id, performed_by, status, date, duration_min, intervention_type, asset_status, consumables=[] } = req.body;
+    const { title, description, site_id, department_id, performed_by, status, date, duration_min, intervention_type, asset_status, consumables=[] } = req.body;
     if (!title || !date) return res.status(400).json({ error: "Titre et date requis" });
     try {
+      const assetIds = getInterventionAssetIds(req.body);
+      await validateInterventionAssetIds(db, assetIds);
+      const primaryAssetId = assetIds[0] || null;
       const normalizedType = n(intervention_type) || "dépannage";
       const normalizedAssetStatus = n(asset_status) || null;
-      if (asset_id && normalizedAssetStatus) {
-        await db.execute({ sql: "UPDATE assets SET status = ?, updated_at = datetime('now') WHERE id = ?", args: [normalizedAssetStatus, Number(asset_id)] });
+      if (normalizedAssetStatus) {
+        for (const assetId of assetIds) {
+          await db.execute({ sql: "UPDATE assets SET status = ?, updated_at = datetime('now') WHERE id = ?", args: [normalizedAssetStatus, assetId] });
+        }
       }
 
       const r = await db.execute({
         sql: `INSERT INTO interventions (title, description, site_id, department_id, asset_id, performed_by, intervention_type, asset_status, status, date, duration_min)
               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         args: [n(title), n(description), n(site_id)?Number(site_id):null, n(department_id)?Number(department_id):null,
-               n(asset_id)?Number(asset_id):null, n(performed_by), normalizedType, normalizedAssetStatus, n(status)||"done", n(date), n(duration_min)?Number(duration_min):null]
+               primaryAssetId, n(performed_by), normalizedType, normalizedAssetStatus, n(status)||"done", n(date), n(duration_min)?Number(duration_min):null]
       });
 
       const interventionId = Number(r.lastInsertRowid);
+      await saveInterventionAssets(db, interventionId, assetIds);
       const maintenanceId = await syncMaintenanceFromIntervention(db, {
         id: interventionId,
         intervention_type: normalizedType,
-        asset_id: n(asset_id)?Number(asset_id):null,
+        asset_id: primaryAssetId,
         department_id: n(department_id)?Number(department_id):null,
         performed_by: n(performed_by),
         status: n(status)||"done",
@@ -138,7 +148,10 @@ export default async function handler(req, res) {
 
       await syncInterventionConsumables(db, interventionId, status||"done", consumables);
       const created = await db.execute({
-        sql: `SELECT i.*, s.name as site_name, d.name as department_name, a.name as asset_name
+        sql: `SELECT i.*, s.name as site_name, d.name as department_name, a.name as asset_name,
+                     (SELECT json_group_array(json_object('id', linked.id, 'name', linked.name, 'asset_tag', linked.asset_tag))
+                      FROM intervention_assets ia JOIN assets linked ON linked.id=ia.asset_id
+                      WHERE ia.intervention_id=i.id) as assets_json
               FROM interventions i
               LEFT JOIN sites s ON i.site_id = s.id
               LEFT JOIN departments d ON i.department_id = d.id
@@ -149,7 +162,7 @@ export default async function handler(req, res) {
       return res.status(201).json({...created.rows[0], consumables, maintenance_id: maintenanceId});
     } catch (err) {
       console.error("POST /api/interventions:", err);
-      return res.status(500).json({ error: err.message });
+      return res.status(err.status || 500).json({ error: err.message });
     }
   }
 

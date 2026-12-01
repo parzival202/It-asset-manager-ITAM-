@@ -15,6 +15,7 @@ lib/db.js              ← Gestion BD (initDb, seedDb, getDb)
 pages/api/meta.js      ← Endpoint lecture seule (tables seulement)
 pages/api/admin/       ← Endpoints d'administration
   └─ departments.js    ← Ajouter/lister les départements
+intervention_assets    ← Relation plusieurs-à-plusieurs entre interventions et équipements
 scripts/
   └─ seed-db.js        ← Script indépendant pour initialiser
 ```

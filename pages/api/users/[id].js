@@ -11,6 +11,8 @@ export default async function handler(req, res) {
 
   if (req.method === "PUT") {
     const { full_name, email, role, is_active, password } = req.body;
+    if (!["admin", "technician", "guest"].includes(role))
+      return res.status(400).json({ error: "Rôle invalide" });
     if (password) {
       const hash = await bcrypt.hash(password, 10);
       await db.execute({ sql: "UPDATE users SET full_name=?, email=?, role=?, is_active=?, password_hash=? WHERE id=?", args: [full_name, email, role, is_active ?? 1, hash, id] });
