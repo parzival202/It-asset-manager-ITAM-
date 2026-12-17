@@ -56,7 +56,7 @@ export default async function handler(req, res) {
 
   if (req.method === "POST") {
     const {
-      asset_tag, name, type, status,
+      asset_tag, name, type, printer_type, status,
       brand, model, serial_number, operating_system, ram, storage,
       site_id, department_id, assigned_user_name, assigned_user_title,
       deployment_date, purchase_date, purchase_price, supplier,
@@ -65,18 +65,20 @@ export default async function handler(req, res) {
 
     if (!asset_tag || !name || !type)
       return res.status(400).json({ error: "asset_tag, name et type sont requis" });
+    if (type === "printer" && !["dot_matrix", "laser", "inkjet"].includes(printer_type))
+      return res.status(400).json({ error: "Le type d'imprimante est requis et doit être valide" });
 
     try {
       const r = await db.execute({
         sql: `INSERT INTO assets (
-          asset_tag, name, type, status, brand, model, serial_number,
+          asset_tag, name, type, printer_type, status, brand, model, serial_number,
           operating_system, ram, storage, site_id, department_id,
           assigned_user_name, assigned_user_title, deployment_date,
           purchase_date, purchase_price, supplier, warranty_end_date,
           planned_end_of_life, maintenance_interval_days, notes
-        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         args: [
-          n(asset_tag), n(name), n(type), n(status) || "in_service",
+          n(asset_tag), n(name), n(type), type === "printer" ? n(printer_type) : null, n(status) || "in_service",
           n(brand), n(model), n(serial_number), n(operating_system),
           n(ram), n(storage), n(site_id) ? Number(site_id) : null,
           n(department_id) ? Number(department_id) : null,

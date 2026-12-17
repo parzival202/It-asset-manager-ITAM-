@@ -78,7 +78,7 @@ function AssetModal({ asset, meta, onClose, onSave }) {
             </div>
             <div className="form-grid">
               <div className="form-group"><label className="form-label">Type *</label>
-                <select className="form-input form-select" value={form.type} onChange={e=>set("type",e.target.value)}>
+                <select className="form-input form-select" value={form.type} onChange={e=>setForm(f=>({...f,type:e.target.value,...(e.target.value==="printer"?{}:{printer_type:""})}))}>
                   {Object.entries(TYPE_LABELS).map(([v,l])=><option key={v} value={v}>{l}</option>)}
                 </select>
               </div>
@@ -88,6 +88,14 @@ function AssetModal({ asset, meta, onClose, onSave }) {
                 </select>
               </div>
             </div>
+            {form.type==="printer"&&<div className="form-group"><label className="form-label">Type d'imprimante *</label>
+              <select className="form-input form-select" required value={form.printer_type||""} onChange={e=>set("printer_type",e.target.value)}>
+                <option value="">— Choisir —</option>
+                <option value="dot_matrix">Matricielle</option>
+                <option value="laser">Laser</option>
+                <option value="inkjet">Jet d'encre</option>
+              </select>
+            </div>}
             <div className="form-grid">
               <div className="form-group"><label className="form-label">Marque</label><input className="form-input" value={form.brand||""} onChange={e=>set("brand",e.target.value)}/></div>
               <div className="form-group"><label className="form-label">Modèle</label><input className="form-input" value={form.model||""} onChange={e=>set("model",e.target.value)}/></div>

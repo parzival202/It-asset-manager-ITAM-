@@ -75,7 +75,7 @@ if (req.method === "PUT") {
 
   // Colonnes autorisées — exclure les champs joints (site_name, department_name, etc.)
   const ALLOWED = [
-    "asset_tag","name","type","status","brand","model","serial_number",
+    "asset_tag","name","type","printer_type","status","brand","model","serial_number",
     "operating_system","ram","storage","site_id","department_id",
     "assigned_user_name","assigned_user_title","deployment_date",
     "purchase_date","purchase_price","supplier","warranty_end_date",
@@ -88,6 +88,13 @@ if (req.method === "PUT") {
       const v = body[key];
       clean[key] = (v === undefined || v === "") ? null : v;
     }
+  }
+  if (clean.type && clean.type !== "printer") clean.printer_type = null;
+  if (clean.type === "printer" && !["dot_matrix", "laser", "inkjet"].includes(clean.printer_type)) {
+    return res.status(400).json({ error: "Le type d'imprimante est requis et doit être valide" });
+  }
+  if (clean.printer_type && !["dot_matrix", "laser", "inkjet"].includes(clean.printer_type)) {
+    return res.status(400).json({ error: "Type d'imprimante invalide" });
   }
 
   // Convertir les numériques
