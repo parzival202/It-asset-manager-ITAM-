@@ -259,7 +259,8 @@ export default function DashboardStats({ title = "Dashboard" }) {
 
       {/* ── KPIs rapides ─────────────────────────────────────── */}
       <div className="stats-grid mb-20">
-        <StatCard label="Equipements"          value={totals.total_assets}    sub="dans le parc" />
+        <StatCard label="Equipements"          value={totals.total_assets}    sub="actifs dans le parc" />
+        <StatCard label="Retirés"              value={totals.retired_assets}  sub="hors du parc" color="var(--text3)" />
         <StatCard label="Maintenances en cours" value={totals.maint_pending}   sub="non terminées"      color={Number(totals.maint_pending)>0?"var(--warning)":undefined} onClick={()=>router.push("/maintenances")} />
         <StatCard label="Maintenances à venir"  value={totals.maint_upcoming}  sub="dans 14 jours"      color={Number(totals.maint_upcoming)>0?"var(--info)":undefined}    onClick={()=>router.push("/maintenances")} />
         <StatCard label="Interventions ouvertes"value={totals.interv_pending}  sub="en cours / planifiées" color={Number(totals.interv_pending)>0?"var(--warning)":undefined} onClick={()=>router.push("/interventions")} />

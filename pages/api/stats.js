@@ -52,12 +52,13 @@ export default async function handler(req, res) {
     SELECT s.name as site_name, COUNT(a.id) as count
     FROM assets a
     LEFT JOIN sites s ON a.site_id = s.id
+    WHERE a.status != 'retired'
     GROUP BY s.name ORDER BY count DESC
   `);
 
   // ── Parc : équipements par type ───────────────────────────────────
   const bytype = await db.execute(`
-    SELECT type, COUNT(*) as count FROM assets GROUP BY type ORDER BY count DESC
+    SELECT type, COUNT(*) as count FROM assets WHERE status != 'retired' GROUP BY type ORDER BY count DESC
   `);
 
   // ── Parc : équipements par statut ─────────────────────────────────
@@ -151,7 +152,8 @@ export default async function handler(req, res) {
   // ── Totaux rapides ────────────────────────────────────────────────
   const totals = await db.execute(`
     SELECT
-      (SELECT COUNT(*) FROM assets) as total_assets,
+      (SELECT COUNT(*) FROM assets WHERE status != 'retired') as total_assets,
+      (SELECT COUNT(*) FROM assets WHERE status = 'retired') as retired_assets,
       (SELECT COUNT(*) FROM maintenances WHERE status IN ('planned','in_progress','overdue')) as maint_pending,
       (SELECT COUNT(*) FROM maintenances WHERE status IN ('planned','in_progress') AND scheduled_date <= date('now','+14 days') AND scheduled_date >= date('now')) as maint_upcoming,
       (SELECT COUNT(*) FROM interventions WHERE status IN ('in_progress','planned')) as interv_pending,

@@ -28,7 +28,8 @@ function GuestDashboard() {
   return (
     <Layout title="Dashboard">
       <div className="stats-grid mb-20">
-        <div className="stat-card"><div className="stat-label">Equipements</div><div className="stat-value">{stats.total_assets}</div><div className="stat-sub">dans le parc</div></div>
+        <div className="stat-card"><div className="stat-label">Equipements</div><div className="stat-value">{stats.total_assets}</div><div className="stat-sub">actifs dans le parc</div></div>
+        <div className="stat-card"><div className="stat-label">Retirés</div><div className="stat-value">{stats.retired_assets}</div><div className="stat-sub">hors du parc</div></div>
       </div>
       <div className="grid2 mb-20" style={{gap:16}}>
         <div className="card">
